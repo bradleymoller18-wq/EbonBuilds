@@ -57,21 +57,23 @@ While editing a build, click **Export** (bottom-left corner) to generate a base6
 - **Peak score**: best possible echo score for the current class (used for threshold scaling; excludes novelty)
 
 ### Automation Engine
-The automation engine runs every time echoes are offered. It follows a strict priority pipeline with a 2-second evaluation delay to ensure server data is ready:
+The automation engine runs every time echoes are offered. It follows a strict priority pipeline with a short evaluation delay to ensure server data is ready:
 
 1. **Locked Echo pre-check**: if an offered echo matches a locked echo slot, it is selected immediately.
 2. **Banish**: banishes echoes below the auto-banish threshold (lowest score first). Ban-list echoes take priority. Echoes with families matching the banish protection whitelist are skipped.
-3. **Reroll**: if the sum of offered echo scores is below the auto-reroll threshold, a reroll is requested.
-4. **Freeze**: if at least two offered echoes score above the auto-freeze threshold, the lower-scored ones are frozen and the highest is selected after the evaluation delay. A configurable freeze penalty is applied to frozen echoes.
-5. **Select**: falls back to selecting the highest-scored non-banned echo (or a random one if all are banned and ban-all mode is set to random).
+3. **Freeze (priority-1 tie)**: when 2+ freshly-offered priority-1 echoes are on the board, the lowest-scored is frozen so it carries to the next roll. The chain repeats on each freeze ack until only one new priority-1 remains. If freeze charges are exhausted, falls back to a manual pause so the player picks by hand.
+4. **Select (frozen carry-over + new priority)**: when a frozen card is offered alongside a new priority-1 or priority-2 echo, the new priority is selected and the frozen card rides to the next roll.
+5. **Reroll**: if the would-be-selected echo is a bucket-satisfied dupe, a reroll is requested instead.
+6. **Priority-2 random pick**: when 0 priority-1s are offered and 2+ priority-2s are present, one is picked at random (they're interchangeable, so score-based selection would always favor the same one).
+7. **Select**: falls back to selecting the highest-scored non-banned echo (or a random one if all are banned and ban-all mode is set to random).
 
 Toast notifications appear after each automated action, showing the three offered echoes, the target echo highlighted, and remaining charges (banish, reroll, freeze).
 
 ### Automation Settings
 - **Auto-banish %**: banish echoes scoring below this percentage of peak
 - **Auto-reroll %**: reroll when the best offered echo is below this percentage of peak
-- **Auto-freeze %**: freeze echoes scoring above this percentage of peak
-- **Freeze penalty %**: score reduction applied to frozen echoes
+- **Auto-freeze extras on priority-1 tie**: freeze the lower-scored priority-1 echoes when 2+ are offered, then pick the highest (falls back to a manual pause when no freeze charges remain)
+- **Auto-pick new priority over frozen carry-overs**: when a frozen card is offered alongside a new priority-1 or priority-2, select the new priority and let the frozen card ride to the next roll
 - **Banish family protection**: per-family whitelist — any echo with at least one protected family is never banished nor selected
 - **Echo ban list**: manually ban specific echoes (right-click to remove)
 - **Ban-all mode**: when all offered echoes are banned, pick the highest score or a random one

@@ -92,9 +92,10 @@ end
 
 local function UpdateScores(row, entry)
     if not row.scoreLabel then return end
-    local weight = EbonBuilds.Weights.Get(entry.name) or 0
     local settings = EbonBuilds.Scoring.GetEffectiveSettings()
+    local grantedSet = EbonBuilds.Weights.BuildGrantedSet()
     local parts = {}
+    local hasPriority, hasBucket = false, false
     for q = 0, 4 do
         if entry.qualities[q] then
             local spellId = entry.spellIds and entry.spellIds[q]
@@ -103,12 +104,30 @@ local function UpdateScores(row, entry)
             elseif spellId and EbonBuilds.Scoring.IsBanned(spellId) then
                 parts[#parts + 1] = string.format("|cff%sBanned|r", QUALITY_COLORS[q])
             else
-                local score = EbonBuilds.Scoring.ScorePerQuality(entry, weight, settings, q)
+                local sub = {
+                    spellId = spellId, name = entry.name, quality = q,
+                    families = entry.families, classMask = entry.classMask,
+                }
+                local w, source = EbonBuilds.Weights.GetEffective(sub, settings, grantedSet)
+                local score = EbonBuilds.Scoring.ScorePerQuality(sub, w or 0, settings, q)
                 parts[#parts + 1] = string.format("|cff%s%d|r", QUALITY_COLORS[q], score)
+                if source == "priority" then
+                    hasPriority = true
+                elseif source == "bucket-open" or source == "bucket-satisfied" then
+                    hasBucket = true
+                end
             end
         end
     end
-    row.scoreLabel:SetText(table.concat(parts, " - "))
+    local tag = ""
+    if hasPriority and hasBucket then
+        tag = " |cffaa88ff[P+B]|r"
+    elseif hasPriority then
+        tag = " |cffffcc44[P]|r"
+    elseif hasBucket then
+        tag = " |cff44aaff[B]|r"
+    end
+    row.scoreLabel:SetText(table.concat(parts, " - ") .. tag)
 end
 
 -- Icon cell ------------------------------------------------------------

@@ -8,7 +8,7 @@ EbonBuilds.Toast = {}
 
 local TOAST_W  = 520
 local TOAST_H  = 72
-local DURATION = 3
+local DURATION = 1.5
 local QUALITY_HEX = { [0]="ffffff", [1]="19ff19", [2]="0066ff", [3]="cc66ff", [4]="ff8000" }
 
 local queue   = {}
@@ -46,7 +46,32 @@ local function GetRunInfo()
     local usedRerolls  = (rd and rd.usedRerolls) or 0
     local totalFreezes = (rd and rd.totalFreezes) or 0
     local usedFreezes  = (rd and rd.usedFreezes) or 0
-    return level, banRemain, totalRerolls - usedRerolls, totalFreezes - usedFreezes
+
+    -- Pending rolls remaining. Prefer PE's own helper — it's what PE uses to
+    -- label the "Select (N)" button, so it tracks the server's queue count
+    -- (N>1 for batched level-ups) and falls back to a floor of 1 while a
+    -- choice frame is up. The local fallback (level-1 - perkPicksMade) reads
+    -- 0 right after a pick because PE keeps perkPicksMade in lockstep with
+    -- level, which is why the toast was stuck at 0 on Banish/Reroll/Freeze.
+    local rollsRemain = 0
+    if ProjectEbonhold and ProjectEbonhold.PerkService
+       and ProjectEbonhold.PerkService.GetPendingRollsCount then
+        rollsRemain = ProjectEbonhold.PerkService.GetPendingRollsCount() or 0
+    else
+        local liveLevel = UnitLevel and UnitLevel("player") or 0
+        local rollsOffered = math.min(80, math.max(0, liveLevel - 1))
+        local picksMade = 0
+        if ProjectEbonholdDB and ProjectEbonholdDB.perkPicksMade then
+            local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or "Unknown"
+            local name  = (UnitName and UnitName("player")) or "Unknown"
+            local key = realm .. "\t" .. name
+            picksMade = ProjectEbonholdDB.perkPicksMade[key] or 0
+        end
+        picksMade = math.min(picksMade, rollsOffered)
+        rollsRemain = math.max(0, rollsOffered - picksMade)
+    end
+
+    return level, banRemain, totalRerolls - usedRerolls, totalFreezes - usedFreezes, rollsRemain
 end
 
 local function ClearLines()
@@ -94,11 +119,20 @@ local function ShowNext()
         end
         echoLine:SetText(table.concat(parts))
 
-        -- Footer: level and remaining charges
-        local level, banRemain, rerollRemain, freezeRemain = GetRunInfo()
+        -- Footer: level and remaining charges + pending rolls.
+        -- The toast renders synchronously right after the automation action
+        -- fires, before PE's local state catches up to the server. For a
+        -- Select, the choice is still in flight so GetPendingRollsCount
+        -- returns the pre-select value (and floors at 1 while currentChoice
+        -- is set) — subtract 1 to show what's actually left after the pick.
+        -- Banish/Reroll/Freeze don't consume the pending roll.
+        local level, banRemain, rerollRemain, freezeRemain, rollsRemain = GetRunInfo()
+        if entry.action and entry.action:find("^Select") then
+            rollsRemain = math.max(0, rollsRemain - 1)
+        end
         footerLine:SetText(string.format(
-            "|cff888888Ban: %d    Reroll: %d    Freeze: %d|r",
-            banRemain, rerollRemain, freezeRemain))
+            "|cff888888Ban: %d    Reroll: %d    Freeze: %d    Rolls: %d|r",
+            banRemain, rerollRemain, freezeRemain, rollsRemain))
 
         frame:SetHeight(TOAST_H)
     else
@@ -131,8 +165,16 @@ function EbonBuilds.Toast.ShowAutomationResult(scored, action, targetIndex)
             score   = s.score,
         }
     end
+    -- Collapse: drop queued automation toasts so a fast chain of actions
+    -- doesn't pile up behind the current display. Manual Toast.Show entries
+    -- (no .action field) are preserved.
+    local kept = {}
+    for _, q in ipairs(queue) do
+        if not q.action then kept[#kept + 1] = q end
+    end
+    queue = kept
     table.insert(queue, entry)
-    if not frame:IsShown() then ShowNext() end
+    ShowNext()
 end
 
 function EbonBuilds.Toast.Show(message)

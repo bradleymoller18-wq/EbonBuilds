@@ -13,12 +13,23 @@ local function DefaultSettings()
         banishFamilyWhitelist = {},
         autoBanishPct    = 20,
         autoRerollPct    = 120,
-        autoFreezePct    = 80,
-        freezePenaltyPct = 10,
         noveltyValue     = 0,
         noveltyMode      = false,
         echoBanList      = {},
         echoBanAllMode   = "highestScore",
+        -- Priority pool + buckets (see PLAN.md)
+        priorityPool          = {},   -- set { [spellId] = true }
+        priorityWeight        = 1000,
+        -- Secondary priority pool: ranks above buckets but below priorityPool.
+        -- Ties among multiple offered priority2 echoes are picked at random
+        -- (no quality/score ranking) — see Automation.Evaluate.
+        priorityPool2         = {},
+        priority2Weight       = 750,
+        buckets               = {},   -- array of { name = string, spellIds = { [spellId]=true } }
+        bucketOpenWeight      = 100,
+        bucketSatisfiedWeight = 1,
+        pauseOnPriorityTie    = true,
+        pauseOnFrozenPriority = true,
     }
 end
 

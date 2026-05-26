@@ -8,7 +8,7 @@ EbonBuilds.BuildTabs = {}
 
 local viewFrame
 local contentArea
-local tab1, tab2, tab3, tab4
+local tab1, tab2, tab3, tab4, tab5
 local saveBtn, cancelBtn
 local state = { context = nil }
 
@@ -25,35 +25,41 @@ function EbonBuilds.BuildTabs.OnBuildSaved()
     RefreshButtons()
 end
 
-local function ShowOverview()
-    PanelTemplates_SetTab(viewFrame, 1)
+local function UnmountAll()
+    EbonBuilds.BuildForm.Unmount()
     EbonBuilds.WeightsView.Unmount()
+    EbonBuilds.PrioritiesView.Unmount()
     EbonBuilds.BonusView.Unmount()
     EbonBuilds.SettingsView.Unmount()
+end
+
+local function ShowOverview()
+    PanelTemplates_SetTab(viewFrame, 1)
+    UnmountAll()
     EbonBuilds.BuildForm.Mount(contentArea, state.context)
 end
 
 local function ShowEchoes()
     PanelTemplates_SetTab(viewFrame, 2)
-    EbonBuilds.BuildForm.Unmount()
-    EbonBuilds.BonusView.Unmount()
-    EbonBuilds.SettingsView.Unmount()
+    UnmountAll()
     EbonBuilds.WeightsView.Mount(contentArea)
 end
 
-local function ShowBonus()
+local function ShowPriorities()
     PanelTemplates_SetTab(viewFrame, 3)
-    EbonBuilds.BuildForm.Unmount()
-    EbonBuilds.WeightsView.Unmount()
-    EbonBuilds.SettingsView.Unmount()
+    UnmountAll()
+    EbonBuilds.PrioritiesView.Mount(contentArea)
+end
+
+local function ShowBonus()
+    PanelTemplates_SetTab(viewFrame, 4)
+    UnmountAll()
     EbonBuilds.BonusView.Mount(contentArea)
 end
 
 local function ShowAutomation()
-    PanelTemplates_SetTab(viewFrame, 4)
-    EbonBuilds.BuildForm.Unmount()
-    EbonBuilds.WeightsView.Unmount()
-    EbonBuilds.BonusView.Unmount()
+    PanelTemplates_SetTab(viewFrame, 5)
+    UnmountAll()
     EbonBuilds.SettingsView.Mount(contentArea)
 end
 
@@ -78,17 +84,24 @@ local function CreateTabs(parent)
 
     tab3 = CreateFrame("Button", "EbonBuildsBuildTabsTab3", parent, "OptionsFrameTabButtonTemplate")
     tab3:SetID(3)
-    tab3:SetText("Bonus")
+    tab3:SetText("Priorities")
     tab3:SetPoint("LEFT", tab2, "RIGHT", -16, 0)
     PanelTemplates_TabResize(tab3, 0)
-    tab3:SetScript("OnClick", ShowBonus)
+    tab3:SetScript("OnClick", ShowPriorities)
 
     tab4 = CreateFrame("Button", "EbonBuildsBuildTabsTab4", parent, "OptionsFrameTabButtonTemplate")
     tab4:SetID(4)
-    tab4:SetText("Automation")
+    tab4:SetText("Bonus")
     tab4:SetPoint("LEFT", tab3, "RIGHT", -16, 0)
     PanelTemplates_TabResize(tab4, 0)
-    tab4:SetScript("OnClick", ShowAutomation)
+    tab4:SetScript("OnClick", ShowBonus)
+
+    tab5 = CreateFrame("Button", "EbonBuildsBuildTabsTab5", parent, "OptionsFrameTabButtonTemplate")
+    tab5:SetID(5)
+    tab5:SetText("Automation")
+    tab5:SetPoint("LEFT", tab4, "RIGHT", -16, 0)
+    PanelTemplates_TabResize(tab5, 0)
+    tab5:SetScript("OnClick", ShowAutomation)
 end
 
 local function CreateContentArea(parent)
@@ -116,7 +129,7 @@ local function BuildViewFrame()
     local f = CreateFrame("Frame", "EbonBuildsBuildTabs", UIParent)
     CreateTabs(f)
     contentArea = CreateContentArea(f)
-    PanelTemplates_SetNumTabs(f, 4)
+    PanelTemplates_SetNumTabs(f, 5)
     PanelTemplates_SetTab(f, 1)
 
     saveBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -170,19 +183,15 @@ function view.Show(container, context)
     PanelTemplates_EnableTab(viewFrame, 2)
     PanelTemplates_EnableTab(viewFrame, 3)
     PanelTemplates_EnableTab(viewFrame, 4)
+    PanelTemplates_EnableTab(viewFrame, 5)
 
-    EbonBuilds.WeightsView.Unmount()
-    EbonBuilds.BonusView.Unmount()
-    EbonBuilds.SettingsView.Unmount()
+    UnmountAll()
     EbonBuilds.BuildForm.Mount(contentArea, state.context)
     viewFrame:Show()
 end
 
 function view.Hide()
-    EbonBuilds.BuildForm.Unmount()
-    EbonBuilds.WeightsView.Unmount()
-    EbonBuilds.BonusView.Unmount()
-    EbonBuilds.SettingsView.Unmount()
+    UnmountAll()
     if viewFrame then viewFrame:Hide() end
 end
 

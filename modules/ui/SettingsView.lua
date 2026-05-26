@@ -22,8 +22,6 @@ local FAMILY_ORDER = {
 local THRESHOLDS = {
     { key = "autoBanishPct",    label = "Auto-banish %",   hint = "Banish echoes below this % of peak.",       min = 0, max = 100, step = 1 },
     { key = "autoRerollPct",    label = "Auto-reroll %",   hint = "Reroll when best offered is below this %.", min = 0, max = 300, step = 1 },
-    { key = "autoFreezePct",    label = "Auto-freeze %",   hint = "Freeze echoes above this % of peak.",       min = 0, max = 100, step = 1 },
-    { key = "freezePenaltyPct", label = "Freeze penalty %", hint = "Score penalty applied to frozen echoes.",  min = 0, max = 50,  step = 1 },
 }
 
 local viewFrame
@@ -32,6 +30,8 @@ local thresholdSliders = {}
 local peakLabel
 local whitelistToggles = {}
 local whitelistWarningLabel
+local pauseOnTieCheckbox
+local pauseOnFrozenCheckbox
 
 -- Echo ban state
 local echoBanItems = {}
@@ -39,7 +39,7 @@ local echoBanFrame
 local echoBanScroll, echoBanScrollChild, echoBanScrollBar
 local echoBanAllButton
 
-local CONTENT_HEIGHT = 600
+local CONTENT_HEIGHT = 710
 
 local function CreateModeToggle(parent, x, y)
     local btn = CreateFrame("Button", nil, parent)
@@ -480,6 +480,88 @@ local function BuildThresholdsSection(parent, x, y)
     end
 end
 
+local function BuildPauseOnTieSection(parent, x, y)
+    local cb = CreateFrame("Button", nil, parent)
+    cb:SetWidth(18)
+    cb:SetHeight(18)
+    cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+
+    local bg = cb:CreateTexture(nil, "BORDER")
+    bg:SetWidth(14)
+    bg:SetHeight(14)
+    bg:SetPoint("LEFT", cb, "LEFT", 1, 0)
+    bg:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    bg:SetAlpha(0.8)
+
+    local check = cb:CreateTexture(nil, "ARTWORK")
+    check:SetWidth(14)
+    check:SetHeight(14)
+    check:SetPoint("LEFT", cb, "LEFT", 2, 0)
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:Hide()
+    cb._check = check
+
+    cb:SetScript("OnClick", function()
+        local s = EbonBuilds.BuildForm.GetEditingSettings()
+        local current = (s.pauseOnPriorityTie ~= false)
+        s.pauseOnPriorityTie = not current
+        if s.pauseOnPriorityTie then check:Show() else check:Hide() end
+    end)
+
+    local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+    lbl:SetText("Auto-freeze extras when 2+ priority-1 echoes offered")
+
+    local hint = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", cb, "BOTTOMLEFT", 0, -2)
+    hint:SetWidth(500)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Freezes the lower-scored priority-1 echoes so they carry to the next roll, then picks the highest. Falls back to pausing for a manual pick when no freeze charges remain.")
+
+    pauseOnTieCheckbox = cb
+end
+
+local function BuildPauseOnFrozenSection(parent, x, y)
+    local cb = CreateFrame("Button", nil, parent)
+    cb:SetWidth(18)
+    cb:SetHeight(18)
+    cb:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+
+    local bg = cb:CreateTexture(nil, "BORDER")
+    bg:SetWidth(14)
+    bg:SetHeight(14)
+    bg:SetPoint("LEFT", cb, "LEFT", 1, 0)
+    bg:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    bg:SetAlpha(0.8)
+
+    local check = cb:CreateTexture(nil, "ARTWORK")
+    check:SetWidth(14)
+    check:SetHeight(14)
+    check:SetPoint("LEFT", cb, "LEFT", 2, 0)
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:Hide()
+    cb._check = check
+
+    cb:SetScript("OnClick", function()
+        local s = EbonBuilds.BuildForm.GetEditingSettings()
+        local current = (s.pauseOnFrozenPriority ~= false)
+        s.pauseOnFrozenPriority = not current
+        if s.pauseOnFrozenPriority then check:Show() else check:Hide() end
+    end)
+
+    local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+    lbl:SetText("Auto-pick new priority echo over frozen carry-overs")
+
+    local hint = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", cb, "BOTTOMLEFT", 0, -2)
+    hint:SetWidth(500)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("When a frozen carry-over is offered alongside a new priority-1 or priority-2 echo, select the new priority and let the frozen card ride to the next roll.")
+
+    pauseOnFrozenCheckbox = cb
+end
+
 ------------------------------------------------------------------------
 -- Refresh (called on Mount)
 ------------------------------------------------------------------------
@@ -500,6 +582,20 @@ local function RefreshInputs()
         local mode = settings.echoBanAllMode or "highestScore"
         echoBanAllButton._value = mode
         echoBanAllButton:SetText(mode == "random" and "Random" or "Highest Score")
+    end
+    if pauseOnTieCheckbox and pauseOnTieCheckbox._check then
+        if settings.pauseOnPriorityTie ~= false then
+            pauseOnTieCheckbox._check:Show()
+        else
+            pauseOnTieCheckbox._check:Hide()
+        end
+    end
+    if pauseOnFrozenCheckbox and pauseOnFrozenCheckbox._check then
+        if settings.pauseOnFrozenPriority ~= false then
+            pauseOnFrozenCheckbox._check:Show()
+        else
+            pauseOnFrozenCheckbox._check:Hide()
+        end
     end
     RefreshPeak()
 end
@@ -562,6 +658,8 @@ local function BuildViewFrame(parent)
     BuildEchoBanSection         (scrollChild, 10, -100)
     BuildPeakRow                (scrollChild, 10, -295)
     BuildThresholdsSection      (scrollChild, 10, -325)
+    BuildPauseOnTieSection      (scrollChild, 10, -612)
+    BuildPauseOnFrozenSection   (scrollChild, 10, -660)
 
     return f
 end

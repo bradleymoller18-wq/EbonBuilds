@@ -23,6 +23,7 @@ modules/ui/WeightsView.lua
 modules/ui/WelcomeView.lua
 modules/ui/BonusView.lua
 modules/ui/SettingsView.lua
+modules/ui/PrioritiesView.lua
 modules/ui/BuildTabs.lua
 modules/ui/BuildOverview.lua
 modules/ui/Toast.lua

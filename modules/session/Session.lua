@@ -168,6 +168,8 @@ function EbonBuilds.Session.LogAction(scored, action, targetIndex)
             name    = s.name,
             score   = s.score,
             quality = s.quality,
+            spellId = s.spellId,
+            source  = s.weightSource,  -- "priority" / "bucket-open" / "bucket-satisfied" / "name"
         }
     end
 

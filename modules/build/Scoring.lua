@@ -76,6 +76,9 @@ local function MatchesClass(entry, bitVal)
     return bit.band(entry.classMask, bitVal) ~= 0
 end
 
+-- Iterate every (echo name, quality) variant and find the max possible
+-- score for the class. Peak ignores bucket-satisfied state (grantedSet=nil)
+-- so threshold percentages stay stable across the run.
 function EbonBuilds.Scoring.ComputePeak(classToken, settings)
     if not settings then return nil, 0 end
     local list = EbonBuilds.EchoTableRows.BuildSortedList()
@@ -83,11 +86,21 @@ function EbonBuilds.Scoring.ComputePeak(classToken, settings)
     local bestName, bestScore = nil, nil
     for i = 1, #list do
         local e = list[i]
-        if MatchesClass(e, bitVal) then
-            local w  = EbonBuilds.Weights.Get(e.name) or 0
-            local sc = EbonBuilds.Scoring.ScorePerQuality(e, w, settings, e.quality)
-            if bestScore == nil or sc > bestScore then
-                bestScore, bestName = sc, e.name
+        if MatchesClass(e, bitVal) and e.qualities then
+            for q in pairs(e.qualities) do
+                local spellId = e.spellIds and e.spellIds[q]
+                local sub = {
+                    spellId   = spellId,
+                    name      = e.name,
+                    quality   = q,
+                    families  = e.families,
+                    classMask = e.classMask,
+                }
+                local w  = EbonBuilds.Weights.GetEffective(sub, settings, nil) or 0
+                local sc = EbonBuilds.Scoring.ScorePerQuality(sub, w, settings, q)
+                if bestScore == nil or sc > bestScore then
+                    bestScore, bestName = sc, e.name
+                end
             end
         end
     end

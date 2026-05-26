@@ -88,6 +88,7 @@ function EbonBuilds.MainWindow.Init()
     EbonBuilds.WeightsView.Init()
     EbonBuilds.BuildForm.Init()
     EbonBuilds.SettingsView.Init()
+    EbonBuilds.PrioritiesView.Init()
     EbonBuilds.BuildTabs.Init()
     EbonBuilds.BuildOverview.Init()
 

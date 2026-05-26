@@ -368,7 +368,12 @@ end
 
 local function OnSave()
     CollectFromInputs()
-    if state.title == "" then return end
+    if state.title == "" then
+        if EbonBuilds.Toast and EbonBuilds.Toast.Show then
+            EbonBuilds.Toast.Show("|cffff8888Enter a title before saving.|r")
+        end
+        return
+    end
     if state.mode == "create" then
         local b = EbonBuilds.Build.Create({
             title = state.title, class = state.class, spec = state.spec,
@@ -394,9 +399,14 @@ local function OnSave()
     if EbonBuilds.BuildTabs and EbonBuilds.BuildTabs.EnableEchoesTab then
         EbonBuilds.BuildTabs.EnableEchoesTab()
     end
-    local active = EbonBuilds.Build.GetActive()
-    if active then
-        EbonBuilds.ViewRouter.Show("buildOverview", { build = active })
+    -- Fall back to state.id when the saved build isn't the currently-active
+    -- one (otherwise the post-save overview switch silently no-ops).
+    local saved = EbonBuilds.Build.GetActive() or (state.id and EbonBuilds.Build.Get(state.id))
+    if saved then
+        if EbonBuilds.Toast and EbonBuilds.Toast.Show then
+            EbonBuilds.Toast.Show("|cff44ff44Build saved:|r " .. (saved.title or ""))
+        end
+        EbonBuilds.ViewRouter.Show("buildOverview", { build = saved })
     end
 end
 
@@ -457,13 +467,19 @@ local function ApplyStateToInputs()
     end
 end
 
+local function DeepCopy(v)
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, val in pairs(v) do out[k] = DeepCopy(val) end
+    return out
+end
+
 local function CloneSettings(src)
     local dst = EbonBuilds.Build.DefaultSettings()
     if not src then return dst end
     for k, v in pairs(src) do
         if type(v) == "table" then
-            dst[k] = dst[k] or {}
-            for k2, v2 in pairs(v) do dst[k][k2] = v2 end
+            dst[k] = DeepCopy(v)
         else
             dst[k] = v
         end

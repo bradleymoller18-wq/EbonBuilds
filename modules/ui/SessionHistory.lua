@@ -381,8 +381,13 @@ function EbonBuilds.SessionHistory.RefreshLogView()
         -- Timestamp
         row._timeFs:SetText(("|cff888888%s|r"):format(FormatTimestamp(entry.timestamp)))
 
-        -- Action
-        local ac = ACTION_COLORS[entry.action] or { 1, 1, 1 }
+        -- Action — exact match wins (so "Select (Locked)" keeps its orange),
+        -- otherwise fall back to the leading word so compound names like
+        -- "Banish (Bucket Dupe)", "Freeze (Priority Tie)", and
+        -- "Select (Frozen + Priority)" inherit the base action's color.
+        local ac = ACTION_COLORS[entry.action]
+            or ACTION_COLORS[entry.action and entry.action:match("^(%a+)") or ""]
+            or { 1, 1, 1 }
         local acHex = string.format("%02x%02x%02x", math.floor(ac[1]*255), math.floor(ac[2]*255), math.floor(ac[3]*255))
         row._actionFs:SetText(("|cff%s%s|r"):format(acHex, entry.action))
 
@@ -526,28 +531,50 @@ function EbonBuilds.SessionHistory.ExportSession()
         exportDialog._editBox:SetHeight(40)
     else
         local lines = {}
+        local build = EbonBuilds.Build.GetActive()
         lines[#lines + 1] = string.format("Session: Level %d | Duration: %s | Soul Ashes: %s",
             session.maxLevel or UnitLevel("player"),
             FormatDuration(session.startTime, session.endTime),
             session.soulAshes or 0)
+        if build then
+            lines[#lines + 1] = string.format("Build: %s (%s spec %s) | Class: %s",
+                build.title or "?", build.class or "?", tostring(build.spec or "?"),
+                build.class or "?")
+            local s = build.settings or {}
+            lines[#lines + 1] = string.format("Weights: priority=%s | bucket-open=%s | bucket-satisfied=%s | pauseOnTie=%s | pauseOnFrozen=%s",
+                tostring(s.priorityWeight or "?"),
+                tostring(s.bucketOpenWeight or "?"),
+                tostring(s.bucketSatisfiedWeight or "?"),
+                tostring(s.pauseOnPriorityTie ~= false),
+                tostring(s.pauseOnFrozenPriority ~= false))
+        end
+        lines[#lines + 1] = "Source codes: P=priority  BO=bucket-open  BS=bucket-satisfied  N=name-weight"
         lines[#lines + 1] = ""
+
+        local SOURCE_TAG = {
+            ["priority"]          = "P",
+            ["bucket-open"]       = "BO",
+            ["bucket-satisfied"]  = "BS",
+            ["name"]              = "N",
+        }
 
         local logs = session.logs or {}
         for _, entry in ipairs(logs) do
             local parts = {}
             parts[#parts + 1] = FormatTimestamp(entry.timestamp)
-            parts[#parts + 1] = string.format("%-16s", entry.action)
+            parts[#parts + 1] = string.format("%-22s", entry.action)
 
             for j, ch in ipairs(entry.choices) do
-                local text = string.format("%s (%.0f)", ch.name, ch.score)
+                local tag = SOURCE_TAG[ch.source or ""] or "?"
+                local text = string.format("%s [%s|%.0f]", ch.name, tag, ch.score)
                 if j == entry.targetIndex then
                     text = ">>" .. text .. "<<"
                 end
-                parts[#parts + 1] = string.format("%-34s", text)
+                parts[#parts + 1] = string.format("%-42s", text)
             end
 
             local ch = entry.charges or {}
-            parts[#parts + 1] = string.format("B:%d  R:%d  F:%d",
+            parts[#parts + 1] = string.format("B:%d R:%d F:%d",
                 ch.ban or 0, ch.reroll or 0, ch.freeze or 0)
 
             lines[#lines + 1] = table.concat(parts, "")
